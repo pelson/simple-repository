@@ -45,7 +45,7 @@ async def test__get_project_page__merges_existing_metadata(
     source_repository: FakeRepository,
 ) -> None:
     # Create a source repository with existing private metadata
-    source_repository.project_pages["project1"] = model.ProjectDetail(
+    source_repository.project_pages["project1"] = model.v1_0.ProjectDetail(
         meta=model.Meta("1.0"),
         name="project1",
         files=(),
@@ -73,7 +73,7 @@ async def test__get_project_page__overwrites_conflicting_metadata(
     source_repository: FakeRepository,
 ) -> None:
     # Create a source repository with conflicting private metadata
-    source_repository.project_pages["project1"] = model.ProjectDetail(
+    source_repository.project_pages["project1"] = model.v1_0.ProjectDetail(
         meta=model.Meta("1.0"),
         name="project1",
         files=(),

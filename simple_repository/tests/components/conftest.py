@@ -27,17 +27,17 @@ def source_repository() -> FakeRepository:
             ),
         ),
         project_pages=[
-            model.ProjectDetail(
+            model.v1_0.ProjectDetail(
                 meta=model.Meta("1.0"),
                 name="project1",
                 files=(),
             ),
-            model.ProjectDetail(
+            model.v1_0.ProjectDetail(
                 meta=model.Meta("1.0"),
                 name="project2",
                 files=(),
             ),
-            model.ProjectDetail(
+            model.v1_0.ProjectDetail(
                 meta=model.Meta("1.0"),
                 name="project3",
                 files=(),

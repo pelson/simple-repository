@@ -128,18 +128,18 @@ async def test_get_project_page__cached(
     httpx_mock.add_response(status_code=304)
     response = await repository.get_project_page("project")
 
-    assert response == model.ProjectDetail(
+    assert response == model.v1_0.ProjectDetail(
         name="project",
         meta=model.Meta(
             api_version="1.0",
         ),
         files=(
-            model.File(
+            model.v1_0.File(
                 filename="test1.whl",
                 url="https://example.com/simple/project/test1.whl",
                 hashes={"hash": "test_hash"},
             ),
-            model.File(
+            model.v1_0.File(
                 filename="test2.whl",
                 url="http://test2.whl",
                 hashes={},

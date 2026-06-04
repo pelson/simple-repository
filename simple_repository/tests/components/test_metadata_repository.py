@@ -27,12 +27,12 @@ def repository() -> MetadataInjectorRepository:
     return MetadataInjectorRepository(
         source=FakeRepository(
             project_pages=[
-                model.ProjectDetail(
+                model.v1_0.ProjectDetail(
                     model.Meta("1.0"),
                     "numpy",
                     files=(
-                        model.File("numpy-1.0-any.whl", "url", {}),
-                        model.File("numpy-1.0.tar.gz", "url", {}),
+                        model.v1_0.File("numpy-1.0-any.whl", "url", {}),
+                        model.v1_0.File("numpy-1.0.tar.gz", "url", {}),
                     ),
                 ),
             ],
@@ -53,24 +53,24 @@ def repository() -> MetadataInjectorRepository:
 
 
 def test_add_metadata_attribute(repository: MetadataInjectorRepository) -> None:
-    project_page = model.ProjectDetail(
+    project_page = model.v1_0.ProjectDetail(
         model.Meta("1.0"),
         "numpy",
         (
-            model.File(
+            model.v1_0.File(
                 "numpy-1.0-any.whl",
                 "/numpy-1.0-any.whl",
                 {},
                 dist_info_metadata=None,
             ),
-            model.File(
+            model.v1_0.File(
                 "numpy-1.0-any.whl",
                 "/numpy-1.0-any.whl",
                 {},
                 dist_info_metadata=False,
             ),
-            model.File("numpy-1.0-any.tar.gz", "/numpy-1.0-any.tar.gz", {}),
-            model.File(
+            model.v1_0.File("numpy-1.0-any.tar.gz", "/numpy-1.0-any.tar.gz", {}),
+            model.v1_0.File(
                 "numpy-1.1-any.whl",
                 "/numpy-1.0-any.whl",
                 {},

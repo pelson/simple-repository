@@ -10,10 +10,9 @@ from __future__ import annotations
 import asyncio
 import typing
 
-import packaging.version
-
 from .. import errors, model
 from .._typing_compat import override
+from ..model import conversions
 from . import priority_selected
 
 
@@ -39,9 +38,6 @@ class MergedRepository(priority_selected.PrioritySelectedProjectsRepository):
         """Retrieves a project page for the specified normalized project name
         by searching through the grouped list of sources and blending them together.
         """
-        # Keep track of unique filenames for the merged files.
-        files: typing.Dict[str, model.File] = {}
-
         results: typing.List[
             typing.Union[
                 BaseException,
@@ -64,9 +60,6 @@ class MergedRepository(priority_selected.PrioritySelectedProjectsRepository):
                 if not isinstance(result, errors.PackageNotFoundError):
                     raise result
             else:
-                for file in result.files:
-                    # Only add the file if the filename hasn't been seen before.
-                    files.setdefault(file.filename, file)
                 project_pages.append(result)
 
         if not project_pages:
@@ -79,36 +72,80 @@ class MergedRepository(priority_selected.PrioritySelectedProjectsRepository):
         if len(project_pages) == 1:
             return project_pages[0]
 
-        # Downgrade the API version to the lowest available, as it will not be
-        # possible to calculate the missing files to perform a version upgrade.
-        api_version = min(
-            packaging.version.Version(result.meta.api_version)
-            for result in project_pages
+        # Downgrade the API version to the lowest available, since the missing
+        # fields cannot be invented when upgrading a v1.0 page to v1.1.
+        if any(isinstance(page, model.v1_0.ProjectDetail) for page in project_pages):
+            normalised = [
+                conversions.downgrade_project_detail_1_1_to_1_0(page)
+                if isinstance(page, model.v1_1.ProjectDetail)
+                else page
+                for page in project_pages
+            ]
+            return self._merge_v1_0(normalised)
+        else:
+            return self._merge_v1_1(
+                typing.cast(
+                    typing.List[model.v1_1.ProjectDetail],
+                    project_pages,
+                ),
+            )
+
+    @staticmethod
+    def _merge_private_metadata(
+        pages: typing.Sequence[model.ProjectDetail],
+    ) -> model.PrivateMetadataMapping:
+        merged: typing.Dict[str, typing.Any] = {}
+        for page in reversed(pages):
+            merged.update(page.private_metadata)
+        return model.PrivateMetadataMapping.from_any_mapping(merged)
+
+    @typing.overload
+    @staticmethod
+    def _dedupe_files(
+        pages: typing.Iterable[model.v1_0.ProjectDetail],
+    ) -> typing.Tuple[model.v1_0.File, ...]: ...
+
+    @typing.overload
+    @staticmethod
+    def _dedupe_files(
+        pages: typing.Iterable[model.v1_1.ProjectDetail],
+    ) -> typing.Tuple[model.v1_1.File, ...]: ...
+
+    @staticmethod
+    def _dedupe_files(
+        pages: typing.Iterable[model.ProjectDetail],
+    ) -> typing.Tuple[model.File, ...]:
+        """First-seen-wins dedup by ``filename``."""
+        seen: typing.Dict[str, model.File] = {}
+        for page in pages:
+            for file in page.files:
+                seen.setdefault(file.filename, file)
+        return tuple(seen.values())
+
+    def _merge_v1_0(
+        self,
+        pages: typing.Sequence[model.v1_0.ProjectDetail],
+    ) -> model.v1_0.ProjectDetail:
+        return model.v1_0.ProjectDetail(
+            meta=model.Meta("1.0"),
+            name=pages[0].name,
+            files=model.Files(self._dedupe_files(pages)),
+            private_metadata=self._merge_private_metadata(pages),
         )
 
-        versions = None
-        if api_version >= packaging.version.Version("1.1"):
-            # All project pages are >=1.1, therefore they MUST all have
-            # versions specified. We combine them together.
-            all_versions: typing.List[typing.FrozenSet[str]] = typing.cast(
-                typing.List[typing.FrozenSet[str]],
-                [page.versions for page in project_pages],
-            )
-            versions = frozenset().union(*all_versions)
-
-        # Merge private metadata from all project pages (first seen wins)
-        merged_metadata: dict[str, typing.Any] = {}
-        for page in reversed(project_pages):
-            merged_metadata.update(page.private_metadata)
-
-        return model.ProjectDetail(
-            meta=model.Meta(str(api_version)),
-            name=project_pages[0].name,
-            files=tuple(files.values()),
-            versions=versions,
-            private_metadata=model.PrivateMetadataMapping.from_any_mapping(
-                merged_metadata,
-            ),
+    def _merge_v1_1(
+        self,
+        pages: typing.Sequence[model.v1_1.ProjectDetail],
+    ) -> model.v1_1.ProjectDetail:
+        all_versions: typing.FrozenSet[str] = frozenset().union(
+            *(page.versions for page in pages),
+        )
+        return model.v1_1.ProjectDetail(
+            meta=model.Meta("1.1"),
+            name=pages[0].name,
+            files=model.Files(self._dedupe_files(pages)),
+            versions=all_versions,
+            private_metadata=self._merge_private_metadata(pages),
         )
 
     @override

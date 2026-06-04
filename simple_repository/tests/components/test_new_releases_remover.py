@@ -24,19 +24,21 @@ def create_project_detail(
     project_name: str = "project",
 ) -> model.ProjectDetail:
     files = tuple(
-        model.File(
+        model.v1_1.File(
             filename=f"{project_name}-{i}.whl",
             url="url",
             hashes={},
+            size=0,
             upload_time=date,
         )
         for i, date in enumerate(dates)
     )
 
-    return model.ProjectDetail(
-        meta=model.Meta("1.0"),
+    return model.v1_1.ProjectDetail(
+        meta=model.Meta("1.1"),
         name=project_name,
         files=files,
+        versions=frozenset(),
     )
 
 
@@ -71,7 +73,9 @@ def test_exclude_recent_distributions__new_files() -> None:
     new_project_detail = repository._exclude_recent_distributions(project_detail, now)
     assert new_project_detail != project_detail
     assert len(new_project_detail.files) == 1
-    assert new_project_detail.files[0].upload_time == now - timedelta(days=11)
+    surviving = new_project_detail.files[0]
+    assert isinstance(surviving, model.v1_1.File)
+    assert surviving.upload_time == now - timedelta(days=11)
 
     assert dict(new_project_detail.private_metadata) == {
         "_quarantined_files": (

@@ -18,12 +18,12 @@ from ...components.yanking import GlobYankProvider, SqliteYankProvider
 
 @pytest.fixture
 def project_page() -> model.ProjectDetail:
-    return model.ProjectDetail(
+    return model.v1_0.ProjectDetail(
         model.Meta("1.0"),
         "project",
         (
-            model.File("project-1.0.whl", "url", {}),
-            model.File("project-1.0.tar.gz", "url", {}),
+            model.v1_0.File("project-1.0.whl", "url", {}),
+            model.v1_0.File("project-1.0.tar.gz", "url", {}),
         ),
     )
 

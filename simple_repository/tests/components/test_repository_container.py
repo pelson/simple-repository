@@ -19,12 +19,12 @@ async def test_get_project_page() -> None:
     repository = RepositoryContainer(
         FakeRepository(
             project_pages=[
-                model.ProjectDetail(model.Meta("1.0"), "numpy", files=()),
+                model.v1_0.ProjectDetail(model.Meta("1.0"), "numpy", files=()),
             ],
         ),
     )
     result = await repository.get_project_page("numpy")
-    assert result == model.ProjectDetail(model.Meta("1.0"), "numpy", files=())
+    assert result == model.v1_0.ProjectDetail(model.Meta("1.0"), "numpy", files=())
     with pytest.raises(errors.PackageNotFoundError):
         await repository.get_project_page("pandas")
 
@@ -48,7 +48,7 @@ async def test_get_resource() -> None:
     repository = RepositoryContainer(
         FakeRepository(
             project_pages=[
-                model.ProjectDetail(model.Meta("1.0"), "numpy", files=()),
+                model.v1_0.ProjectDetail(model.Meta("1.0"), "numpy", files=()),
             ],
             resources={
                 "numpy.whl": model.HttpResource("numpy_url"),

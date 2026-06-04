@@ -27,24 +27,25 @@ async def test_get_project_page() -> None:
             FakeRepository(),
             FakeRepository(
                 project_pages=[
-                    model.ProjectDetail(
+                    model.v1_1.ProjectDetail(
                         model.Meta("1.1"),
                         "numpy",
                         files=(
-                            model.File("numpy-1.1.whl", "url1", {}, size=1),
-                            model.File("numpy-1.2.whl", "url1", {}, size=1),
+                            model.v1_1.File("numpy-1.1.whl", "url1", {}, size=1),
+                            model.v1_1.File("numpy-1.2.whl", "url1", {}, size=1),
                         ),
+                        versions=frozenset({"1.1", "1.2"}),
                     ),
                 ],
             ),
             FakeRepository(
                 project_pages=[
-                    model.ProjectDetail(
+                    model.v1_0.ProjectDetail(
                         model.Meta("1.0"),
                         "numpy",
                         files=(
-                            model.File("numpy-1.1.whl", "url2", {}),
-                            model.File("numpy-1.3.whl", "url2", {}),
+                            model.v1_0.File("numpy-1.1.whl", "url2", {}),
+                            model.v1_0.File("numpy-1.3.whl", "url2", {}),
                         ),
                     ),
                 ],
@@ -54,13 +55,16 @@ async def test_get_project_page() -> None:
 
     resp = await repo.get_project_page("numpy")
 
-    assert resp == model.ProjectDetail(
+    # Merging a v1.1 page with a v1.0 page downgrades to v1.0; size/upload_time
+    # cannot be invented for the v1.0-only files, so they are dropped from the
+    # v1.1-sourced files too.
+    assert resp == model.v1_0.ProjectDetail(
         model.Meta("1.0"),
         "numpy",
         files=(
-            model.File("numpy-1.1.whl", "url1", {}, size=1),
-            model.File("numpy-1.2.whl", "url1", {}, size=1),
-            model.File("numpy-1.3.whl", "url2", {}),
+            model.v1_0.File("numpy-1.1.whl", "url1", {}),
+            model.v1_0.File("numpy-1.2.whl", "url1", {}),
+            model.v1_0.File("numpy-1.3.whl", "url2", {}),
         ),
     )
 
@@ -72,12 +76,12 @@ async def test_get_project_page__versions() -> None:
             FakeRepository(),
             FakeRepository(
                 project_pages=[
-                    model.ProjectDetail(
+                    model.v1_1.ProjectDetail(
                         model.Meta("1.1"),
                         "numpy",
                         files=(
-                            model.File("numpy-1.1.whl", "url1", {}, size=1),
-                            model.File("numpy-1.2.whl", "url1", {}, size=1),
+                            model.v1_1.File("numpy-1.1.whl", "url1", {}, size=1),
+                            model.v1_1.File("numpy-1.2.whl", "url1", {}, size=1),
                         ),
                         versions=frozenset({"1.1", "1.2"}),
                     ),
@@ -85,12 +89,12 @@ async def test_get_project_page__versions() -> None:
             ),
             FakeRepository(
                 project_pages=[
-                    model.ProjectDetail(
-                        model.Meta("1.2"),
+                    model.v1_1.ProjectDetail(
+                        model.Meta("1.1"),
                         "numpy",
                         files=(
-                            model.File("numpy-1.1.whl", "url2", {}, size=1),
-                            model.File("numpy-1.3.whl", "url2", {}, size=1),
+                            model.v1_1.File("numpy-1.1.whl", "url2", {}, size=1),
+                            model.v1_1.File("numpy-1.3.whl", "url2", {}, size=1),
                         ),
                         versions=frozenset({"1.1", "1.3", "1.5"}),
                     ),
@@ -101,13 +105,13 @@ async def test_get_project_page__versions() -> None:
 
     resp = await repo.get_project_page("numpy")
 
-    assert resp == model.ProjectDetail(
+    assert resp == model.v1_1.ProjectDetail(
         model.Meta("1.1"),
         "numpy",
         files=(
-            model.File("numpy-1.1.whl", "url1", {}, size=1),
-            model.File("numpy-1.2.whl", "url1", {}, size=1),
-            model.File("numpy-1.3.whl", "url2", {}, size=1),
+            model.v1_1.File("numpy-1.1.whl", "url1", {}, size=1),
+            model.v1_1.File("numpy-1.2.whl", "url1", {}, size=1),
+            model.v1_1.File("numpy-1.3.whl", "url2", {}, size=1),
         ),
         versions=frozenset({"1.1", "1.2", "1.3", "1.5"}),
     )
@@ -136,7 +140,7 @@ def resource_repo_t1() -> SimpleRepository:
         [
             FakeRepository(
                 project_pages=[
-                    model.ProjectDetail(
+                    model.v1_0.ProjectDetail(
                         model.Meta("1.0"),
                         "numpy",
                         files=(),
@@ -146,7 +150,7 @@ def resource_repo_t1() -> SimpleRepository:
             ),
             FakeRepository(
                 project_pages=[
-                    model.ProjectDetail(
+                    model.v1_0.ProjectDetail(
                         model.Meta("1.0"),
                         "numpy",
                         files=(),
@@ -158,7 +162,7 @@ def resource_repo_t1() -> SimpleRepository:
             ),
             FakeRepository(
                 project_pages=[
-                    model.ProjectDetail(
+                    model.v1_0.ProjectDetail(
                         model.Meta("1.0"),
                         "numpy",
                         files=(),
@@ -231,10 +235,10 @@ async def test_get_project_page__merges_private_metadata(
         [
             FakeRepository(
                 project_pages=[
-                    model.ProjectDetail(
+                    model.v1_0.ProjectDetail(
                         model.Meta("1.0"),
                         "numpy",
-                        files=(model.File("numpy-1.1.whl", "url1", {}),),
+                        files=(model.v1_0.File("numpy-1.1.whl", "url1", {}),),
                         private_metadata=model.PrivateMetadataMapping.from_any_mapping(
                             {
                                 "_source_repo": "repo1",
@@ -246,10 +250,10 @@ async def test_get_project_page__merges_private_metadata(
             ),
             FakeRepository(
                 project_pages=[
-                    model.ProjectDetail(
+                    model.v1_0.ProjectDetail(
                         model.Meta("1.0"),
                         "numpy",
-                        files=(model.File("numpy-1.2.whl", "url2", {}),),
+                        files=(model.v1_0.File("numpy-1.2.whl", "url2", {}),),
                         private_metadata=model.PrivateMetadataMapping.from_any_mapping(
                             {
                                 "_source_repo": "repo2",

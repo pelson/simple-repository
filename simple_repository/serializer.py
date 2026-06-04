@@ -13,7 +13,6 @@ import json
 import typing
 
 import packaging.utils
-import packaging.version
 
 from . import content_negotiation, model
 from ._frozen_json import JSONMapping
@@ -55,15 +54,10 @@ class SerializerJsonV1(Serializer):
         project_page_dict = {
             "meta": self._standardize_meta(page.meta),
             "name": page.name,
-            "files": [
-                self._standardize_file(
-                    file=file,
-                    version=packaging.version.Version(page.meta.api_version),
-                )
-                for file in page.files
-            ],
+            "files": [self._standardize_file(file) for file in page.files],
         }
-        if page.versions is not None:
+        # ``versions`` is present on every API version except v1.0.
+        if not isinstance(page, model.v1_0.ProjectDetail):
             project_page_dict["versions"] = list(page.versions)
         # Include the private metadata verbatim, as per PEP-700:
         # > Keys (at any level) with a leading underscore are reserved as
@@ -117,7 +111,6 @@ class SerializerJsonV1(Serializer):
     def _standardize_file(
         self,
         file: model.File,
-        version: packaging.version.Version,
     ) -> typing.Dict[str, typing.Any]:
         file_dict: dict[str, typing.Any] = {
             "filename": file.filename,
@@ -135,7 +128,8 @@ class SerializerJsonV1(Serializer):
             file_dict["gpg-sig"] = file.gpg_sig
         if file.yanked is not None:
             file_dict["yanked"] = file.yanked
-        if version >= packaging.version.Version("1.1"):
+        # ``size`` and ``upload_time`` are present on every API version except v1.0.
+        if not isinstance(file, model.v1_0.File):
             file_dict["size"] = file.size
             if file.upload_time is not None:
                 file_dict["upload-time"] = file.upload_time.strftime(
@@ -284,7 +278,7 @@ def serialize(
 
     if isinstance(page, model.ProjectList):
         return serializer.serialize_project_list(page)
-    elif isinstance(page, model.ProjectDetail):
+    elif isinstance(page, (model.v1_0.ProjectDetail, model.v1_1.ProjectDetail)):
         return serializer.serialize_project_page(page)
     else:
         raise ValueError("Unsupported page type")

@@ -135,11 +135,11 @@ async def test_get_project_page(simple_dir: pathlib.Path) -> None:
         index_path=simple_dir,
     )
     project_details = await repo.get_project_page("numpy")
-    assert project_details == model.ProjectDetail(
+    assert project_details == model.v1_1.ProjectDetail(
         meta=model.Meta("1.1"),
         name="numpy",
         files=(
-            model.File(
+            model.v1_1.File(
                 filename="numpy-1.0-any.whl",
                 url="file://" + str(simple_dir / "numpy/numpy-1.0-any.whl"),
                 # On the fly hashes currently disabled for local repository.
@@ -151,7 +151,7 @@ async def test_get_project_page(simple_dir: pathlib.Path) -> None:
                 ),
                 size=os.stat(simple_dir / "numpy" / "numpy-1.0-any.whl").st_size,
             ),
-            model.File(
+            model.v1_1.File(
                 filename="numpy-1.1.tar.gz",
                 url="file://" + str(simple_dir / "numpy/numpy-1.1.tar.gz"),
                 hashes={
@@ -163,6 +163,7 @@ async def test_get_project_page(simple_dir: pathlib.Path) -> None:
                 size=os.stat(simple_dir / "numpy" / "numpy-1.1.tar.gz").st_size,
             ),
         ),
+        versions=frozenset({"1.0", "1.1"}),
     )
 
 

@@ -54,31 +54,31 @@ def test_parse_json_project_page() -> None:
 
     result = parser.parse_json_project_page(page)
 
-    assert result == model.ProjectDetail(
+    assert result == model.v1_0.ProjectDetail(
         model.Meta("1.0"),
         "holygrail",
         (
-            model.File(
+            model.v1_0.File(
                 filename="holygrail-1.0.tar.gz",
                 url="https://example.com/files/holygrail-1.0.tar.gz",
                 hashes={"sha256": "...", "blake2b": "..."},
                 requires_python=">=3.7",
                 yanked="Had a vulnerability",
             ),
-            model.File(
+            model.v1_0.File(
                 filename="holygrail-1.0-py3-none-any.whl",
                 url="holygrail-1.0-py3-none-any.whl",
                 hashes={},
                 dist_info_metadata=True,
             ),
-            model.File(
+            model.v1_0.File(
                 filename="holygrail-1.1-py3-none-any.whl",
                 url="holygrail-1.0-py3-none-any.whl",
                 hashes={},
                 dist_info_metadata={"sha256": "..."},
                 yanked=True,
             ),
-            model.File(
+            model.v1_0.File(
                 filename="holygrail-1.2-py3-none-any.whl",
                 url="http://unnormalized%20url.whl",
                 hashes={},
@@ -105,22 +105,22 @@ def test_parse_html_project_page() -> None:
 
     result = parser.parse_html_project_page(page, "holygrail")
 
-    assert result == model.ProjectDetail(
+    assert result == model.v1_0.ProjectDetail(
         model.Meta("1.0"),
         "holygrail",
         (
-            model.File(
+            model.v1_0.File(
                 filename="holygrail-1.0.tar.gz",
                 url="holygrail-1.0.tar.gz",
                 hashes={"sha256": "..."},
                 requires_python=">=3.7",
             ),
-            model.File(
+            model.v1_0.File(
                 filename="holygrail-1.1-py3-none-any.whl",
                 url="holygrail-1.1-py3-none-any.whl",
                 hashes={},
             ),
-            model.File(
+            model.v1_0.File(
                 filename="holygrail-1.2-py3-none-any.whl",
                 url="unnormalized%20url.whl",
                 hashes={},
@@ -130,19 +130,20 @@ def test_parse_html_project_page() -> None:
 
 
 def test_parse_json_project_page__additional_versions() -> None:
-    # Check that if we receive the versions flag (PEP-700), we persist it.
-    # It shouldn't always be auto-computed.
+    # An explicit ``versions`` list in the JSON should be preserved verbatim
+    # rather than recomputed from the filenames.
     page = """
     {
         "meta": {
-            "api-version": "1.0"
+            "api-version": "1.1"
         },
         "name": "holygrail",
         "files": [
             {
                 "filename": "holygrail-1.0.tar.gz",
                 "url": "https://example.com/files/holygrail-1.0.tar.gz",
-                "hashes": {}
+                "hashes": {},
+                "size": 1
             }
         ],
         "versions": ["1.0", "2.0"]
@@ -150,14 +151,15 @@ def test_parse_json_project_page__additional_versions() -> None:
 
     result = parser.parse_json_project_page(page)
 
-    assert result == model.ProjectDetail(
-        model.Meta("1.0"),
+    assert result == model.v1_1.ProjectDetail(
+        model.Meta("1.1"),
         "holygrail",
         (
-            model.File(
+            model.v1_1.File(
                 filename="holygrail-1.0.tar.gz",
                 url="https://example.com/files/holygrail-1.0.tar.gz",
                 hashes={},
+                size=1,
             ),
         ),
         versions=frozenset({"1.0", "2.0"}),
@@ -182,11 +184,11 @@ def test_parse_html_project_page_URL_fragment(
 
     result = parser.parse_html_project_page(page, "holygrail")
 
-    assert result == model.ProjectDetail(
+    assert result == model.v1_0.ProjectDetail(
         model.Meta("1.0"),
         "holygrail",
         (
-            model.File(
+            model.v1_0.File(
                 filename="holygrail-1.0.tar.gz",
                 url="holygrail-1.0.tar.gz",
                 hashes=hashes,
@@ -217,11 +219,11 @@ def test_parse_html_project_page_yank(
 
     result = parser.parse_html_project_page(page, "holygrail")
 
-    assert result == model.ProjectDetail(
+    assert result == model.v1_0.ProjectDetail(
         model.Meta("1.0"),
         "holygrail",
         (
-            model.File(
+            model.v1_0.File(
                 filename="holygrail-1.0.tar.gz",
                 url="holygrail-1.0.tar.gz",
                 hashes={},
@@ -258,11 +260,11 @@ def test_parse_html_project_page_metadata(
 
     result = parser.parse_html_project_page(page, "holygrail")
 
-    assert result == model.ProjectDetail(
+    assert result == model.v1_0.ProjectDetail(
         model.Meta("1.0"),
         "holygrail",
         (
-            model.File(
+            model.v1_0.File(
                 filename="holygrail-1.0.tar.gz",
                 url="holygrail-1.0.tar.gz",
                 hashes={},
@@ -293,11 +295,11 @@ def test_parse_html_project_page_gpg(
 
     result = parser.parse_html_project_page(page, "holygrail")
 
-    assert result == model.ProjectDetail(
+    assert result == model.v1_0.ProjectDetail(
         model.Meta("1.0"),
         "holygrail",
         (
-            model.File(
+            model.v1_0.File(
                 filename="holygrail-1.0.tar.gz",
                 url="holygrail-1.0.tar.gz",
                 hashes={},
@@ -424,18 +426,18 @@ def test_parse_json_project_page__v_1_1() -> None:
 
     result = parser.parse_json_project_page(page)
 
-    assert result == model.ProjectDetail(
+    assert result == model.v1_1.ProjectDetail(
         model.Meta("1.1"),
         "holygrail",
         (
-            model.File(
+            model.v1_1.File(
                 filename="holygrail-1.0-py3-none-any.whl",
                 url="http://url.whl",
                 hashes={},
                 size=1,
                 upload_time=datetime(2000, 1, 1, 0, 0, 0),
             ),
-            model.File(
+            model.v1_1.File(
                 filename="holygrail-1.1-py3-none-any.whl",
                 url="http://url.whl",
                 hashes={},
@@ -443,6 +445,7 @@ def test_parse_json_project_page__v_1_1() -> None:
                 upload_time=datetime(2000, 1, 1, 0, 0, 0),
             ),
         ),
+        versions=frozenset({"1.0", "1.1"}),
     )
 
 
@@ -476,14 +479,14 @@ def test_parse_json_project_page__private() -> None:
 
     result = parser.parse_json_project_page(page)
 
-    assert result == model.ProjectDetail(
+    assert result == model.v1_1.ProjectDetail(
         model.Meta(
             "1.1",
             private_metadata=model.PrivateMetadataMapping(dict(_extra_meta=123)),
         ),
         "holygrail",
         (
-            model.File(
+            model.v1_1.File(
                 filename="holygrail-1.0-py3-none-any.whl",
                 url="http://url.whl",
                 hashes={},
@@ -491,7 +494,7 @@ def test_parse_json_project_page__private() -> None:
                 upload_time=datetime(2000, 1, 1, 0, 0, 0),
                 private_metadata=model.PrivateMetadataMapping(dict(_extra_file=123)),
             ),
-            model.File(
+            model.v1_1.File(
                 filename="holygrail-1.1-py3-none-any.whl",
                 url="http://url.whl",
                 hashes={},
@@ -499,5 +502,6 @@ def test_parse_json_project_page__private() -> None:
                 upload_time=datetime(2000, 1, 1, 0, 0, 0),
             ),
         ),
+        versions=frozenset({"1.0", "1.1"}),
         private_metadata=model.PrivateMetadataMapping(dict(_extra_project_page=123)),
     )

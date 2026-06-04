@@ -24,45 +24,44 @@ from .mock_compat import AsyncMock
     ],
 )
 async def test_get_project_page(version: str) -> None:
+    if version == "1.0":
+        winning_page: model.ProjectDetail = model.v1_0.ProjectDetail(
+            model.Meta("1.0"),
+            "numpy",
+            files=(
+                model.v1_0.File("1", "1", {}),
+                model.v1_0.File("2", "2", {}),
+            ),
+        )
+    else:
+        winning_page = model.v1_1.ProjectDetail(
+            model.Meta("1.1"),
+            "numpy",
+            files=(
+                model.v1_1.File("1", "1", {}, size=1),
+                model.v1_1.File("2", "2", {}, size=1),
+            ),
+            versions=frozenset({"1", "2"}),
+        )
     group_repository = PrioritySelectedProjectsRepository(
         [
             FakeRepository(),
+            FakeRepository(project_pages=[winning_page]),
             FakeRepository(
                 project_pages=[
-                    model.ProjectDetail(
-                        model.Meta(version),
-                        "numpy",
-                        files=(
-                            model.File("1", "1", {}, size=1),
-                            model.File("2", "2", {}, size=1),
-                        ),
-                    ),
-                ],
-            ),
-            FakeRepository(
-                project_pages=[
-                    model.ProjectDetail(
+                    model.v1_0.ProjectDetail(
                         model.Meta("1.0"),
                         "numpy",
-                        files=(model.File("3", "3", {}),),
+                        files=(model.v1_0.File("3", "3", {}),),
                     ),
                 ],
             ),
         ],
     )
 
-    resp = await group_repository.get_project_page(
-        project_name="numpy",
-    )
+    resp = await group_repository.get_project_page(project_name="numpy")
 
-    assert resp == model.ProjectDetail(
-        model.Meta(version),
-        "numpy",
-        files=(
-            model.File("1", "1", {}, size=1),
-            model.File("2", "2", {}, size=1),
-        ),
-    )
+    assert resp == winning_page
 
 
 @pytest.mark.asyncio
@@ -145,7 +144,7 @@ async def test_blended_get_project_page_failed() -> None:
         sources=[
             FakeRepository(
                 project_pages=[
-                    model.ProjectDetail(
+                    model.v1_0.ProjectDetail(
                         meta=model.Meta("1.0"),
                         name="numpy",
                         files=(),
@@ -160,7 +159,7 @@ async def test_blended_get_project_page_failed() -> None:
 
     res = await repo.get_project_page("numpy")
 
-    assert res == model.ProjectDetail(
+    assert res == model.v1_0.ProjectDetail(
         model.Meta("1.0"),
         name="numpy",
         files=(),
@@ -181,7 +180,7 @@ async def test_get_resource() -> None:
             FakeRepository(),
             FakeRepository(
                 project_pages=[
-                    model.ProjectDetail(
+                    model.v1_0.ProjectDetail(
                         meta=model.Meta("1.0"),
                         name="numpy",
                         files=(),
@@ -193,7 +192,7 @@ async def test_get_resource() -> None:
             ),
             FakeRepository(
                 project_pages=[
-                    model.ProjectDetail(
+                    model.v1_0.ProjectDetail(
                         meta=model.Meta("1.0"),
                         name="numpy",
                         files=(),
@@ -221,7 +220,7 @@ async def test_get_resource__resource_exists_but_not_package() -> None:
             ),
             FakeRepository(
                 project_pages=[
-                    model.ProjectDetail(
+                    model.v1_0.ProjectDetail(
                         meta=model.Meta("1.0"),
                         name="numpy",
                         files=(),
@@ -241,7 +240,7 @@ async def test_get_resource__subresource_exists_in_lower_priority() -> None:
         [
             FakeRepository(
                 project_pages=[
-                    model.ProjectDetail(
+                    model.v1_0.ProjectDetail(
                         meta=model.Meta("1.0"),
                         name="numpy",
                         files=(),
@@ -253,7 +252,7 @@ async def test_get_resource__subresource_exists_in_lower_priority() -> None:
             ),
             FakeRepository(
                 project_pages=[
-                    model.ProjectDetail(
+                    model.v1_0.ProjectDetail(
                         meta=model.Meta("1.0"),
                         name="numpy",
                         files=(),
@@ -277,7 +276,7 @@ async def test_get_resource__first_repo_has_project_but_missing_resource() -> No
         [
             FakeRepository(
                 project_pages=[
-                    model.ProjectDetail(
+                    model.v1_0.ProjectDetail(
                         meta=model.Meta("1.0"),
                         name="numpy",
                         files=(),
@@ -287,7 +286,7 @@ async def test_get_resource__first_repo_has_project_but_missing_resource() -> No
             ),
             FakeRepository(
                 project_pages=[
-                    model.ProjectDetail(
+                    model.v1_0.ProjectDetail(
                         meta=model.Meta("1.0"),
                         name="numpy",
                         files=(),

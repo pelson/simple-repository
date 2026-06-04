@@ -59,8 +59,12 @@ class NewReleasesRemover(core.RepositoryContainer):
         project_page: model.ProjectDetail,
         now: datetime,
     ) -> model.ProjectDetail:
-        files_to_maintain = []
-        files_to_be_removed: typing.List[typing.Tuple[model.File, datetime]] = []
+        if isinstance(project_page, model.v1_0.ProjectDetail):
+            # v1.0 files have no ``upload_time``, so nothing to quarantine.
+            return project_page
+
+        files_to_maintain: typing.List[model.v1_1.File] = []
+        files_to_be_removed: typing.List[typing.Tuple[model.v1_1.File, datetime]] = []
 
         for file in project_page.files:
             if not file.upload_time:
@@ -91,7 +95,7 @@ class NewReleasesRemover(core.RepositoryContainer):
         # PEP-700 states that we are allowed to have a release without any files in it.
         return dataclasses.replace(
             project_page,
-            files=tuple(files_to_maintain),
+            files=model.Files(tuple(files_to_maintain)),
             # Use a private attribute to give context of the files that have been quarantined.
             private_metadata=project_page.private_metadata
             | {
