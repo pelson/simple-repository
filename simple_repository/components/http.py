@@ -120,12 +120,29 @@ class HttpRepository(core.SimpleRepository):
 
         # Make the URLs in the project page absolute, such that they can be
         # resolved upstream without knowing the original source URLs.
-        files = tuple(
-            dataclasses.replace(file, url=utils.url_absolutizer(file.url, page_url))
-            for file in project_page.files
+        # TODO: per-version dispatch is verbose; consider a unified helper once
+        # more components share this shape.
+        if isinstance(project_page, model.v1_0.ProjectDetail):
+            return dataclasses.replace(
+                project_page,
+                files=model.Files(
+                    dataclasses.replace(
+                        f,
+                        url=utils.url_absolutizer(f.url, page_url),
+                    )
+                    for f in project_page.files
+                ),
+            )
+        return dataclasses.replace(
+            project_page,
+            files=model.Files(
+                dataclasses.replace(
+                    f,
+                    url=utils.url_absolutizer(f.url, page_url),
+                )
+                for f in project_page.files
+            ),
         )
-        project_page = dataclasses.replace(project_page, files=files)
-        return project_page
 
     @override
     async def get_project_list(

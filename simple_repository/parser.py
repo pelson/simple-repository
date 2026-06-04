@@ -13,7 +13,10 @@ import json
 import typing
 import urllib.parse
 
+import packaging.utils
+
 from . import html_parser, model
+from .packaging import safe_version
 
 
 def parse_json_project_list(page: str) -> model.ProjectList:
@@ -62,54 +65,46 @@ def parse_html_project_list(page: str) -> model.ProjectList:
 
 def parse_json_project_page(body: str) -> model.ProjectDetail:
     page_dict = json.loads(body)
+    api_version = page_dict["meta"]["api-version"]
 
-    files = []
-    for file in page_dict["files"]:
-        date_string = file.get("upload-time")
-        if date_string:
-            # PEP-700: upload-time MUST contain a valid ISO 8601 date/time string, in the format
-            # yyyy-mm-ddThh:mm:ss.ffffffZ, which represents the time the file was uploaded to
-            # the index. The fractional seconds part of the timestamp is optional.
-            try:
-                upload_time = datetime.strptime(date_string, "%Y-%m-%dT%H:%M:%SZ")
-            except ValueError:
-                upload_time = datetime.strptime(date_string, "%Y-%m-%dT%H:%M:%S.%fZ")
-        else:
-            upload_time = None
-        files.append(
-            model.File(
-                filename=file["filename"],
-                # Temporary fix: Escape the URLs coming from the source
-                # since Nexus is not escaping them correctly. The "safe" parameter
-                # allows the escape function to be applied to the entire URL
-                # and avoids escaping the special characters ":" and "/".
-                url=urllib.parse.quote(file["url"], safe=":/"),
-                hashes=file["hashes"],
-                requires_python=file.get("requires-python"),
-                # PEP-714: Clients consuming the JSON representation of the Simple API MUST
-                #          read the PEP 658 metadata from the key core-metadata if it is present.
-                dist_info_metadata=file.get("core-metadata"),
-                gpg_sig=file.get("gpg-sig"),
-                yanked=file.get("yanked"),
-                size=file.get("size"),
-                upload_time=upload_time,
-                private_metadata=_gather_private_attribs(file),
-            ),
-        )
-    versions = page_dict.get("versions", None)
-    if versions is not None:
-        versions = frozenset(versions)
-
-    return model.ProjectDetail(
-        name=page_dict["name"],
-        meta=model.Meta(
-            api_version=page_dict["meta"]["api-version"],
-            private_metadata=_gather_private_attribs(page_dict["meta"]),
-        ),
-        files=tuple(files),
-        versions=versions,
-        private_metadata=_gather_private_attribs(page_dict),
+    name = page_dict["name"]
+    meta = model.Meta(
+        api_version=api_version,
+        private_metadata=_gather_private_attribs(page_dict["meta"]),
     )
+    private_metadata = _gather_private_attribs(page_dict)
+
+    if api_version == "1.0":
+        files_v1_0 = tuple(_parse_json_file_v1_0(f) for f in page_dict["files"])
+        return model.v1_0.ProjectDetail(
+            meta=meta,
+            name=name,
+            files=model.Files(files_v1_0),
+            private_metadata=private_metadata,
+        )
+    elif api_version == "1.1":
+        files_v1_1 = tuple(_parse_json_file_v1_1(f) for f in page_dict["files"])
+        raw_versions = page_dict.get("versions")
+        if raw_versions is not None:
+            versions = frozenset(raw_versions)
+        else:
+            # PEP-700 makes ``versions`` mandatory; some indices may still omit it.
+            # Compute from filenames in that case.
+            versions = _compute_versions_from_files(
+                (f.filename for f in files_v1_1),
+                packaging.utils.canonicalize_name(name),
+            )
+        return model.v1_1.ProjectDetail(
+            meta=meta,
+            name=name,
+            files=model.Files(files_v1_1),
+            versions=versions,
+            private_metadata=private_metadata,
+        )
+    else:
+        raise ValueError(
+            f"Unsupported simple repository API version {api_version!r}",
+        )
 
 
 def parse_html_project_page(page: str, project_name: str) -> model.ProjectDetail:
@@ -152,7 +147,7 @@ def parse_html_project_page(page: str, project_name: str) -> model.ProjectDetail
         #          read the PEP 658 metadata from the key data-core-metadata if it is present.
         if "data-core-metadata" in a_tag.attrs:
             # PEP-658: The repository SHOULD provide the hash of the Core Metadata file
-            #          as the data-dist-info-metadata attribute’s value using
+            #          as the data-dist-info-metadata attribute's value using
             #          the syntax <hashname>=<hashvalue>
             metadata_val = a_tag.attrs.get("data-core-metadata")
             if metadata_val is None:
@@ -188,12 +183,12 @@ def parse_html_project_page(page: str, project_name: str) -> model.ProjectDetail
             # PEP-503: A repository MAY include a data-requires-python attribute on a file link.
             #          This exposes the Requires-Python metadata field, specified in PEP 345, for
             #          the corresponding release. Where this is present, installer tools SHOULD
-            #          ignore the download when installing to a Python version that doesn’t
+            #          ignore the download when installing to a Python version that doesn't
             #          satisfy the requirement. In the attribute value, < and > have to be HTML
             #          encoded as &lt; and &gt;, respectively.
             requires_python = html.unescape(requires_python_attr)
 
-        file = model.File(
+        file = model.v1_0.File(
             filename=a_tag.content,
             # Temporary fix: Escape the URLs coming from the source
             # since Nexus is not escaping them correctly. The "safe" parameter
@@ -209,12 +204,72 @@ def parse_html_project_page(page: str, project_name: str) -> model.ProjectDetail
 
         files.append(file)
 
-    return model.ProjectDetail(
+    return model.v1_0.ProjectDetail(
         name=project_name,
         meta=model.Meta(
             api_version="1.0",
         ),
-        files=tuple(files),
+        files=model.Files(tuple(files)),
+    )
+
+
+def _parse_json_file_v1_0(file: typing.Mapping[str, typing.Any]) -> model.v1_0.File:
+    return model.v1_0.File(
+        filename=file["filename"],
+        # Temporary fix: Escape the URLs coming from the source
+        # since Nexus is not escaping them correctly. The "safe" parameter
+        # allows the escape function to be applied to the entire URL
+        # and avoids escaping the special characters ":" and "/".
+        url=urllib.parse.quote(file["url"], safe=":/"),
+        hashes=file["hashes"],
+        requires_python=file.get("requires-python"),
+        # PEP-714: Clients consuming the JSON representation of the Simple API MUST
+        #          read the PEP 658 metadata from the key core-metadata if it is present.
+        dist_info_metadata=file.get("core-metadata"),
+        gpg_sig=file.get("gpg-sig"),
+        yanked=file.get("yanked"),
+        private_metadata=_gather_private_attribs(file),
+    )
+
+
+def _parse_json_file_v1_1(file: typing.Mapping[str, typing.Any]) -> model.v1_1.File:
+    date_string = file.get("upload-time")
+    upload_time: typing.Optional[datetime]
+    if date_string:
+        # PEP-700: upload-time MUST contain a valid ISO 8601 date/time string, in the format
+        # yyyy-mm-ddThh:mm:ss.ffffffZ, which represents the time the file was uploaded to
+        # the index. The fractional seconds part of the timestamp is optional.
+        try:
+            upload_time = datetime.strptime(date_string, "%Y-%m-%dT%H:%M:%SZ")
+        except ValueError:
+            upload_time = datetime.strptime(date_string, "%Y-%m-%dT%H:%M:%S.%fZ")
+    else:
+        upload_time = None
+    size = file.get("size")
+    if size is None:
+        raise ValueError(
+            "SimpleAPI>=1.1 requires the size field to be set for all the files.",
+        )
+    return model.v1_1.File(
+        filename=file["filename"],
+        url=urllib.parse.quote(file["url"], safe=":/"),
+        hashes=file["hashes"],
+        requires_python=file.get("requires-python"),
+        dist_info_metadata=file.get("core-metadata"),
+        gpg_sig=file.get("gpg-sig"),
+        yanked=file.get("yanked"),
+        size=size,
+        upload_time=upload_time,
+        private_metadata=_gather_private_attribs(file),
+    )
+
+
+def _compute_versions_from_files(
+    filenames: typing.Iterable[str],
+    normalized_name: str,
+) -> typing.FrozenSet[str]:
+    return frozenset(
+        str(safe_version(filename, normalized_name)) for filename in filenames
     )
 
 

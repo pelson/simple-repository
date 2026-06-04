@@ -34,11 +34,11 @@ def repository(tmp_path: pathlib.Path) -> ResourceCacheRepository:
     not_to_cache_resource.context["etag"] = "etag"
     source = FakeRepository(
         project_pages=[
-            model.ProjectDetail(model.Meta("1.0"), "http", files=()),
-            model.ProjectDetail(model.Meta("1.0"), "local", files=()),
-            model.ProjectDetail(model.Meta("1.0"), "http-no-etag", files=()),
-            model.ProjectDetail(model.Meta("1.0"), "uncacheable", files=()),
-            model.ProjectDetail(model.Meta("1.0"), "resource", files=()),
+            model.v1_0.ProjectDetail(model.Meta("1.0"), "http", files=()),
+            model.v1_0.ProjectDetail(model.Meta("1.0"), "local", files=()),
+            model.v1_0.ProjectDetail(model.Meta("1.0"), "http-no-etag", files=()),
+            model.v1_0.ProjectDetail(model.Meta("1.0"), "uncacheable", files=()),
+            model.v1_0.ProjectDetail(model.Meta("1.0"), "resource", files=()),
         ],
         resources={
             "http-1.0-any.whl": http_resource,
@@ -305,7 +305,7 @@ async def test_get_resource__no_cache_created_when_to_cache_is_false(
     repository = ResourceCacheRepository(
         source=FakeRepository(
             project_pages=[
-                model.ProjectDetail(model.Meta("1.0"), "resource", files=()),
+                model.v1_0.ProjectDetail(model.Meta("1.0"), "resource", files=()),
             ],
             resources={"resource-1.0-any.whl": resource},
         ),

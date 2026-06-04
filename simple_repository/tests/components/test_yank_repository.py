@@ -32,13 +32,13 @@ class FakeYankProvider(YankProvider):
 
 @pytest.fixture
 def project_page() -> model.ProjectDetail:
-    return model.ProjectDetail(
+    return model.v1_0.ProjectDetail(
         model.Meta("1.0"),
         name="project",
         files=(
-            model.File("project-1.0-any.whl", "url", {}),
-            model.File("project-1.0.tar.gz", "url", {}),
-            model.File("project-1.1.tar.gz", "url", {}),
+            model.v1_0.File("project-1.0-any.whl", "url", {}),
+            model.v1_0.File("project-1.0.tar.gz", "url", {}),
+            model.v1_0.File("project-1.1.tar.gz", "url", {}),
         ),
     )
 

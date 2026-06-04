@@ -20,7 +20,7 @@ from ..serializer import SerializerHtmlV1, SerializerJsonV1
 def test_serialize_file_html() -> None:
     serializer = SerializerHtmlV1()
 
-    file = model.File(
+    file = model.v1_0.File(
         filename="test.html",
         url="https://example.com/test.html",
         hashes={"test": "123", "sha256": "abc123"},
@@ -32,7 +32,7 @@ def test_serialize_file_html() -> None:
     )
     assert serializer._serialize_file(file) == expected
 
-    file = model.File(
+    file = model.v1_0.File(
         filename="test.html",
         url="https://example.com/test.html",
         hashes={},
@@ -55,7 +55,7 @@ def test_serialize_file_html_yank(
     yank_value: typing.Union[bool, str, None],
 ) -> None:
     serializer = SerializerHtmlV1()
-    file = model.File(
+    file = model.v1_0.File(
         filename="test.html",
         url="https://example.com/test.html",
         hashes={},
@@ -82,7 +82,7 @@ def test_serialize_file_html_metadata(
 ) -> None:
     serializer = SerializerHtmlV1()
 
-    file = model.File(
+    file = model.v1_0.File(
         filename="test.html",
         url="https://example.com/test.html",
         hashes={},
@@ -108,7 +108,7 @@ def test_serialize_file_html_gpg(
 ) -> None:
     serializer = SerializerHtmlV1()
 
-    file = model.File(
+    file = model.v1_0.File(
         filename="test.html",
         url="https://example.com/test.html",
         hashes={},
@@ -119,16 +119,16 @@ def test_serialize_file_html_gpg(
 
 
 def test_serialize_project_page_html() -> None:
-    project_page = model.ProjectDetail(
+    project_page = model.v1_0.ProjectDetail(
         meta=model.Meta(api_version="1.0"),
         name="test-project",
         files=(
-            model.File(
+            model.v1_0.File(
                 filename="test.html",
                 url="https://example.com/test.html",
                 hashes={},
             ),
-            model.File(filename="test.txt", url="test.txt", hashes={}),
+            model.v1_0.File(filename="test.txt", url="test.txt", hashes={}),
         ),
     )
     expected = """<!DOCTYPE html>
@@ -181,16 +181,16 @@ def test_serialize_project_list_html() -> None:
 
 
 def test_serialize_project_page_json() -> None:
-    page = model.ProjectDetail(
+    page = model.v1_0.ProjectDetail(
         model.Meta("1.0"),
         "project",
         files=(
-            model.File(
+            model.v1_0.File(
                 filename="test1.whl",
                 url="test1.whl",
                 hashes={},
             ),
-            model.File(
+            model.v1_0.File(
                 filename="test2.whl",
                 url="test2.whl",
                 hashes={"hash": "test_hash"},
@@ -199,7 +199,7 @@ def test_serialize_project_page_json() -> None:
                 yanked="yanked",
                 gpg_sig=True,
             ),
-            model.File(
+            model.v1_0.File(
                 filename="test3.whl",
                 url="test3.whl",
                 hashes={},
@@ -271,19 +271,34 @@ def test_serialize_project_page_json__v1_1_attrs(
     version: str,
     serialization: str,
 ) -> None:
-    page = model.ProjectDetail(
-        model.Meta(version),
-        "project",
-        files=(
-            model.File(
-                filename="test1-1.0.whl",
-                url="test1.whl",
-                hashes={},
-                size=1,
-                upload_time=datetime(2000, 1, 4, 0, 0, 0),
+    page: model.ProjectDetail
+    if version == "1.0":
+        page = model.v1_0.ProjectDetail(
+            model.Meta("1.0"),
+            "project",
+            files=(
+                model.v1_0.File(
+                    filename="test1-1.0.whl",
+                    url="test1.whl",
+                    hashes={},
+                ),
             ),
-        ),
-    )
+        )
+    else:
+        page = model.v1_1.ProjectDetail(
+            model.Meta("1.1"),
+            "project",
+            files=(
+                model.v1_1.File(
+                    filename="test1-1.0.whl",
+                    url="test1.whl",
+                    hashes={},
+                    size=1,
+                    upload_time=datetime(2000, 1, 4, 0, 0, 0),
+                ),
+            ),
+            versions=frozenset({"1.0"}),
+        )
     serializer = SerializerJsonV1()
     res = serializer.serialize_project_page(page)
     assert json.loads(res)["files"] == json.loads(serialization)
@@ -310,14 +325,14 @@ def test_serialize_project_page_json__private_attrs() -> None:
       ],
       "_page_extra": 456
     }"""
-    page = model.ProjectDetail(
+    page = model.v1_1.ProjectDetail(
         model.Meta(
             "1.1",
             private_metadata=model.PrivateMetadataMapping(dict(_meta_extra="abc")),
         ),
         "project",
         files=(
-            model.File(
+            model.v1_1.File(
                 filename="test1-1.2.3-any.whl",
                 url="test1.whl",
                 hashes={},
@@ -325,6 +340,7 @@ def test_serialize_project_page_json__private_attrs() -> None:
                 private_metadata=model.PrivateMetadataMapping(dict(_file_extra=123)),
             ),
         ),
+        versions=frozenset({"1.2.3"}),
         private_metadata=model.PrivateMetadataMapping(dict(_page_extra=456)),
     )
     serializer = SerializerJsonV1()

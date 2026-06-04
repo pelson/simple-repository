@@ -16,7 +16,16 @@ import packaging.utils
 
 from .. import errors, model, utils
 from .._typing_compat import override
+from ..packaging import safe_version
 from . import core
+
+
+def _compute_versions(
+    files: typing.Iterable[model.v1_1.File],
+    project_name: str,
+) -> typing.FrozenSet[str]:
+    normalized = packaging.utils.canonicalize_name(project_name)
+    return frozenset(str(safe_version(f.filename, normalized)) for f in files)
 
 
 class LocalRepository(core.SimpleRepository):
@@ -69,7 +78,7 @@ class LocalRepository(core.SimpleRepository):
                 continue
             file_stat = os.stat(file)
             files.append(
-                model.File(
+                model.v1_1.File(
                     filename=file.name,
                     url=f"file://{file.resolve()}",
                     hashes={},
@@ -80,10 +89,11 @@ class LocalRepository(core.SimpleRepository):
                 ),
             )
 
-        return model.ProjectDetail(
+        return model.v1_1.ProjectDetail(
             meta=model.Meta("1.1"),
             name=project_name,
-            files=tuple(files),
+            files=model.Files(tuple(files)),
+            versions=_compute_versions(files, project_name),
         )
 
     @override

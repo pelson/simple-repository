@@ -168,18 +168,18 @@ async def test_get_project_page(
     httpx_mock.add_response(content=text, headers={"content-type": header})
 
     resp = await repository.get_project_page("project")
-    assert resp == model.ProjectDetail(
+    assert resp == model.v1_0.ProjectDetail(
         name="project",
         meta=model.Meta(
             api_version="1.0",
         ),
         files=(
-            model.File(
+            model.v1_0.File(
                 filename="test1.whl",
                 url="https://example.com/simple/project/test1.whl",
                 hashes={"hash": "test_hash"},
             ),
-            model.File(
+            model.v1_0.File(
                 filename="test2.whl",
                 url="http://test2.whl",
                 hashes={},
@@ -323,17 +323,17 @@ async def test_get_project_list__http_error(httpx_mock: pytest_httpx.HTTPXMock) 
 
 @pytest.fixture
 def project_detail() -> model.ProjectDetail:
-    return model.ProjectDetail(
+    return model.v1_0.ProjectDetail(
         meta=model.Meta("1.0"),
         name="numpy",
         files=(
-            model.File(
+            model.v1_0.File(
                 filename="numpy-1.0.whl",
                 url="http://my_url/numpy-1.0.whl",
                 hashes={},
                 dist_info_metadata={"sha256": "..."},
             ),
-            model.File(
+            model.v1_0.File(
                 filename="numpy-2.0.whl",
                 url="http://my_url/numpy-2.0.whl",
                 hashes={},

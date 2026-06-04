@@ -169,7 +169,10 @@ class GlobYankProvider(YankProvider):
         return config_dict
 
 
-def update_yanked_attribute(file: model.File, reason: str) -> model.File:
+_FileT = typing.TypeVar("_FileT", model.v1_0.File, model.v1_1.File)
+
+
+def update_yanked_attribute(file: _FileT, reason: str) -> _FileT:
     if reason == "":
         yanked: typing.Union[bool, str] = True
     else:
@@ -223,30 +226,61 @@ class YankRepository(core.RepositoryContainer):
         yanked_versions: typing.Dict[str, str],
         yanked_files: typing.Dict[str, str],
     ) -> model.ProjectDetail:
-        files = []
-        for file in project_page.files:
-            if file.yanked:
-                # Skip already yanked files
-                pass
-            else:
-                reason = yanked_files.get(file.filename)
-                if reason:
-                    file = update_yanked_attribute(file, reason)
-                else:
-                    try:
-                        version = _packaging.extract_package_version(
-                            filename=file.filename,
-                            project_name=packaging.utils.canonicalize_name(
-                                project_page.name,
-                            ),
-                        )
-                    except ValueError:
-                        pass
-                    else:
-                        reason = yanked_versions.get(version)
-                        if reason:
-                            file = update_yanked_attribute(file, reason)
+        # TODO: per-version dispatch is verbose; consider a unified helper once
+        # more components share this shape.
+        if isinstance(project_page, model.v1_0.ProjectDetail):
+            return dataclasses.replace(
+                project_page,
+                files=model.Files(
+                    _yanked_files(
+                        project_page.files,
+                        project_page.name,
+                        yanked_versions,
+                        yanked_files,
+                    ),
+                ),
+            )
+        return dataclasses.replace(
+            project_page,
+            files=model.Files(
+                _yanked_files(
+                    project_page.files,
+                    project_page.name,
+                    yanked_versions,
+                    yanked_files,
+                ),
+            ),
+        )
 
-            files.append(file)
 
-        return dataclasses.replace(project_page, files=tuple(files))
+def _yanked_files(
+    files: typing.Iterable[_FileT],
+    project_name: str,
+    yanked_versions: typing.Dict[str, str],
+    yanked_files: typing.Dict[str, str],
+) -> typing.Tuple[_FileT, ...]:
+    normalized_name = packaging.utils.canonicalize_name(project_name)
+    result: typing.List[_FileT] = []
+    for file in files:
+        if file.yanked:
+            # Skip already yanked files.
+            result.append(file)
+            continue
+        reason = yanked_files.get(file.filename)
+        if reason:
+            result.append(update_yanked_attribute(file, reason))
+            continue
+        try:
+            version = _packaging.extract_package_version(
+                filename=file.filename,
+                project_name=normalized_name,
+            )
+        except ValueError:
+            result.append(file)
+            continue
+        reason = yanked_versions.get(version)
+        if reason:
+            result.append(update_yanked_attribute(file, reason))
+        else:
+            result.append(file)
+    return tuple(result)

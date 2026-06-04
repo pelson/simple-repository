@@ -174,5 +174,14 @@ class MetadataInjectorRepository(core.RepositoryContainer):
             ):
                 file = dataclasses.replace(file, dist_info_metadata=True)
             files.append(file)
-        project_page = dataclasses.replace(project_page, files=tuple(files))
-        return project_page
+        # TODO: per-version dispatch is verbose; consider a unified helper once
+        # more components share this shape.
+        if isinstance(project_page, model.v1_0.ProjectDetail):
+            return dataclasses.replace(
+                project_page,
+                files=model.Files(f for f in files if isinstance(f, model.v1_0.File)),
+            )
+        return dataclasses.replace(
+            project_page,
+            files=model.Files(f for f in files if isinstance(f, model.v1_1.File)),
+        )

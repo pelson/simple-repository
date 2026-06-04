@@ -59,6 +59,7 @@ force-sort-within-sections = true
 
 [tool.mypy]
 python_version = "3.11"
+# TODO: drop this exclude once pre-existing test type debt is cleaned up.
 exclude = "simple_repository/tests"
 strict = true
 
